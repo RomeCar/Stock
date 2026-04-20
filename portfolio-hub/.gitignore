@@ -1,0 +1,27 @@
+# env
+.env
+.env.local
+.env.production
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+*.sqlite
+*.sqlite3
+*.db
+.pytest_cache/
+
+# Node / Next
+node_modules/
+.next/
+out/
+dist/
+build/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
