@@ -31,6 +31,7 @@ class SettingsResponse(_Base):
     mode: str  # "mock" | "live"
     saxo_mode: str
     ig_mode: str
+    ibkr_mode: str
 
 
 class SettingsUpdate(_Base):

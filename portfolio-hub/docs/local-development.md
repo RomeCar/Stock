@@ -52,7 +52,7 @@ cd portfolio-hub/backend
 pytest -q
 ```
 
-All 23 tests are hermetic (SQLite in-memory where a DB is needed, no network).
+Tests are hermetic — SQLite in-memory where a DB is needed, no network calls.
 
 ## Switching display currency
 
@@ -73,6 +73,26 @@ All 23 tests are hermetic (SQLite in-memory where a DB is needed, no network).
 1. Generate an API key in your IG account.
 2. Fill `IG_API_KEY`, `IG_IDENTIFIER`, `IG_PASSWORD`, `IG_ACCOUNT_ID`, `IG_ENV` and `IG_BASE_URL`.
 3. Restart backend and click **Connections → IG → Connect**.
+
+## Adding real Interactive Brokers access
+
+IBKR auth happens against a small Java gateway you run on the host. Portfolio Hub never sees your password — it only talks to the gateway.
+
+1. Download IBKR's Client Portal Gateway and start it: `./bin/run.sh root/conf.yaml`. Default: `https://localhost:5000`.
+2. Open `https://localhost:5000`, accept the self-signed cert, sign in. The gateway now has a 24-hour authenticated session.
+3. Set the gateway URL in `.env`. Two cases:
+   - **Native backend (`uvicorn` outside Docker):**
+     ```
+     IBKR_GATEWAY_URL=https://localhost:5000/v1/api
+     ```
+   - **Backend in Docker Compose:** the container can't reach `localhost`. Use `host.docker.internal`:
+     ```
+     IBKR_GATEWAY_URL=https://host.docker.internal:5000/v1/api
+     ```
+4. (Optional) Pin one account: `IBKR_ACCOUNT_ID=Uxxxxxxx`. Otherwise the connector pulls every account the gateway exposes.
+5. Restart backend. Click **Connections → Interactive Brokers → Connect** — Portfolio Hub probes the gateway and reports back. If the daily session has lapsed you'll see a "session not authenticated" error; sign in again at `https://localhost:5000` and click Reconnect.
+
+The 24-hour re-auth is an IBKR policy, not ours. If it gets in your way, [IBeam](https://github.com/Voyz/ibeam) wraps the gateway with auto-login + 2FA push — drop it in by pointing `IBKR_GATEWAY_URL` at the IBeam container. No code change required.
 
 ## Reset mock data
 

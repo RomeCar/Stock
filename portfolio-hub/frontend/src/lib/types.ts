@@ -118,6 +118,7 @@ export type SettingsResponse = {
   mode: "mock" | "live";
   saxo_mode: "mock" | "live";
   ig_mode: "mock" | "live";
+  ibkr_mode: "mock" | "live";
 };
 
 export type PerformancePoint = { t: string; nav: string | number; pnl: string | number };

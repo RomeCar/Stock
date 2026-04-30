@@ -18,18 +18,27 @@ from app.schemas.domain import (
     NormalizedPosition,
 )
 from app.services.brokers.base import BaseBrokerClient
+from app.services.brokers.ibkr import IBKRBrokerClient
 from app.services.brokers.ig import IGBrokerClient
 from app.services.brokers.saxo import SaxoBrokerClient
 
 logger = logging.getLogger(__name__)
 
 
+# Single registry. Adding a broker = one entry here + a folder under
+# services/brokers/<name>/. No other code in this file changes.
+_BROKER_REGISTRY: dict[str, type[BaseBrokerClient]] = {
+    "saxo": SaxoBrokerClient,
+    "ig": IGBrokerClient,
+    "ibkr": IBKRBrokerClient,
+}
+
+
 def client_for(connection: BrokerConnection) -> BaseBrokerClient:
-    if connection.broker == "saxo":
-        return SaxoBrokerClient()
-    if connection.broker == "ig":
-        return IGBrokerClient()
-    raise ValueError(f"Unknown broker: {connection.broker}")
+    cls = _BROKER_REGISTRY.get(connection.broker)
+    if cls is None:
+        raise ValueError(f"Unknown broker: {connection.broker}")
+    return cls()
 
 
 def _upsert_accounts(db: Session, connection: BrokerConnection, items: list[NormalizedAccount]) -> None:
