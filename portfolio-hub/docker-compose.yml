@@ -59,7 +59,6 @@ services:
       - .env
     environment:
       NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:8000}
-      NEXT_PUBLIC_SUPPORTED_DISPLAY_CURRENCIES: ${NEXT_PUBLIC_SUPPORTED_DISPLAY_CURRENCIES:-EUR,USD,AUD,DKK}
     depends_on:
       - backend
     ports:
