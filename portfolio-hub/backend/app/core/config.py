@@ -38,6 +38,25 @@ class Settings(BaseSettings):
     ig_password: str = Field(default="")
     ig_account_id: str = Field(default="")
 
+    # Interactive Brokers via Client Portal Web API.
+    # The gateway is a local Java process the user runs; default URL targets
+    # the standard install. From inside Docker the backend reaches the host
+    # gateway via host.docker.internal — that's why local-development docs
+    # recommend overriding this in .env when running via Compose.
+    # Default is empty — that's the "mock mode" signal, mirroring Saxo/IG
+    # (where empty creds = mock). To go live, set IBKR_GATEWAY_URL in .env to
+    # the running CP Gateway, e.g. https://localhost:5000/v1/api on the host
+    # or https://host.docker.internal:5000/v1/api from inside Compose.
+    ibkr_env: str = Field(default="PAPER")
+    ibkr_gateway_url: str = Field(default="")
+    ibkr_account_id: str = Field(default="")
+    # CP Gateway uses a self-signed cert by default; set to true once you front
+    # it with a real cert (e.g. behind Caddy on a Hetzner deploy).
+    ibkr_verify_tls: bool = Field(default=False)
+    # Explicit mock toggle. Lets the user force mock mode even when a real
+    # gateway URL is configured (useful for demos / offline work).
+    ibkr_force_mock: bool = Field(default=False)
+
     credential_encryption_key: str = Field(default="")
 
     @field_validator("app_default_display_currency")
@@ -58,8 +77,17 @@ class Settings(BaseSettings):
         return not bool(self.ig_api_key and self.ig_identifier and self.ig_password)
 
     @property
+    def ibkr_mock_mode(self) -> bool:
+        # IBKR has no creds env (the user authenticates against the gateway
+        # in their browser). Mock when explicitly forced, or when the gateway
+        # URL is empty. In every other case we trust the gateway exists.
+        if self.ibkr_force_mock:
+            return True
+        return not bool(self.ibkr_gateway_url)
+
+    @property
     def any_mock_mode(self) -> bool:
-        return self.saxo_mock_mode or self.ig_mock_mode
+        return self.saxo_mock_mode or self.ig_mock_mode or self.ibkr_mock_mode
 
 
 @lru_cache

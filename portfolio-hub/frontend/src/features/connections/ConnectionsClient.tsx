@@ -6,6 +6,14 @@ import { api } from "@/lib/api";
 import { fmtDateTime } from "@/lib/format";
 import type { ConnectionRow } from "@/lib/types";
 
+// Display labels for brokers. The backend identifier stays lowercase
+// ("saxo" / "ig" / "ibkr") — this just controls how we render the heading.
+const BROKER_LABEL: Record<string, string> = {
+  saxo: "Saxo",
+  ig: "IG",
+  ibkr: "Interactive Brokers",
+};
+
 function ConnectionCard({ conn, onChanged }: { conn: ConnectionRow; onChanged: () => void }) {
   const [busy, start] = useTransition();
   const [err, setErr] = useState<string | null>(null);
@@ -29,6 +37,12 @@ function ConnectionCard({ conn, onChanged }: { conn: ConnectionRow; onChanged: (
           const r = await api.post<{ mode: string; authorize_url?: string }>("/api/v1/connections/saxo/start");
           if (r.authorize_url) window.location.href = r.authorize_url;
           else onChanged();
+        } else if (conn.broker === "ibkr") {
+          // IBKR auth happens in the gateway's own browser flow, not here.
+          // We just probe whether the session is alive. The 400 detail
+          // surfaces the gateway URL the user needs to open.
+          await api.post("/api/v1/connections/ibkr/connect");
+          onChanged();
         } else {
           await api.post("/api/v1/connections/ig/connect");
           onChanged();
@@ -41,7 +55,7 @@ function ConnectionCard({ conn, onChanged }: { conn: ConnectionRow; onChanged: (
   return (
     <div className="card p-4">
       <div className="flex items-center mb-2">
-        <h3 className="text-lg font-semibold capitalize">{conn.broker}</h3>
+        <h3 className="text-lg font-semibold">{BROKER_LABEL[conn.broker] ?? conn.broker}</h3>
         <span className="ml-2 text-xs text-text-muted">{conn.environment.toUpperCase()}</span>
         <span className="ml-auto"><StatusBadge status={conn.status} /></span>
       </div>

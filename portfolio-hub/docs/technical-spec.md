@@ -29,6 +29,7 @@ Portfolio Hub is a local-first, Dockerized, read-only portfolio aggregator with 
 | `app/services/brokers/base.py` | `BaseBrokerClient` ABC |
 | `app/services/brokers/saxo/{auth,client,mapper,mock_payloads}.py` | Saxo adapter |
 | `app/services/brokers/ig/{auth,client,mapper,mock_payloads}.py` | IG adapter |
+| `app/services/brokers/ibkr/{auth,client,mapper,mock_payloads}.py` | Interactive Brokers adapter (Client Portal Web API) |
 | `app/services/portfolio/fx.py` | FX provider interface + DB-backed impl + converters |
 | `app/services/portfolio/aggregator.py` | `compute_summary/exposure/accounts/positions` |
 | `app/services/portfolio/metrics.py` | Snapshot-driven performance series |

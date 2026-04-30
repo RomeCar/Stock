@@ -20,6 +20,7 @@ def _build(user: User) -> SettingsResponse:
         mode=mode,
         saxo_mode="mock" if s.saxo_mock_mode else "live",
         ig_mode="mock" if s.ig_mock_mode else "live",
+        ibkr_mode="mock" if s.ibkr_mock_mode else "live",
     )
 
 

@@ -20,6 +20,8 @@ def _mode_for(broker: str) -> str:
         return "mock" if s.saxo_mock_mode else "live"
     if broker == "ig":
         return "mock" if s.ig_mock_mode else "live"
+    if broker == "ibkr":
+        return "mock" if s.ibkr_mock_mode else "live"
     return "mock"
 
 
@@ -76,6 +78,38 @@ def ig_connect(user: User = Depends(current_user), db: Session = Depends(db_sess
     except Exception as e:
         raise HTTPException(status_code=400, detail=f"IG login failed: {e}")
     return {"ok": True, "mode": "live"}
+
+
+@router.post("/ibkr/connect")
+def ibkr_connect(user: User = Depends(current_user)) -> dict:
+    """Probe the IBKR Client Portal Gateway for an authenticated session.
+
+    We never log the user in here — that's a manual browser step against the
+    gateway. This endpoint just tells the UI whether the gateway is alive
+    and the daily session is good. If the gateway is unreachable we surface
+    the URL so the user knows where to point their browser.
+    """
+    s = get_settings()
+    if s.ibkr_mock_mode:
+        return {"ok": True, "mode": "mock"}
+    from app.services.brokers.ibkr import auth as ibkr_auth
+    try:
+        status = ibkr_auth.auth_status()
+    except Exception as e:
+        raise HTTPException(
+            status_code=400,
+            detail=f"IBKR gateway unreachable at {s.ibkr_gateway_url}: {e}",
+        )
+    if not status.authenticated:
+        raise HTTPException(
+            status_code=400,
+            detail=(
+                "IBKR gateway is reachable but the session is not authenticated. "
+                f"Open {s.ibkr_gateway_url.replace('/v1/api', '')} in a browser, "
+                "sign in, then click Reconnect."
+            ),
+        )
+    return {"ok": True, "mode": "live", "competing": status.competing}
 
 
 @router.post("/{conn_id}/refresh", response_model=ConnectionResponse)

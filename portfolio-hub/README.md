@@ -1,10 +1,10 @@
 # Portfolio Hub
 
-Local-first, Dockerized, **read-only** multi-broker portfolio aggregator. Connects to **Saxo Bank** and **IG Markets**, normalizes accounts/balances/positions/orders into a unified schema, stores snapshots in PostgreSQL, and exposes a polished dark-mode dashboard for consolidated portfolio monitoring across multiple currencies (EUR / USD / AUD / DKK).
+Local-first, Dockerized, **read-only** multi-broker portfolio aggregator. Connects to **Saxo Bank**, **IG Markets**, and **Interactive Brokers**, normalizes accounts/balances/positions/orders into a unified schema, stores snapshots in PostgreSQL, and exposes a polished dark-mode dashboard for consolidated portfolio monitoring across multiple currencies (EUR / USD / AUD / DKK).
 
 ## What it does
 
-- Connects to Saxo and IG (or realistic mock payloads if credentials are missing)
+- Connects to Saxo, IG, and Interactive Brokers (or realistic mock payloads if credentials are missing)
 - Normalizes all data into a unified internal schema
 - Preserves **native** broker currencies exactly as received
 - Lets you switch the **display currency** (EUR, USD, AUD, DKK) at any time, recomputed from stored native values + FX rates
@@ -17,18 +17,7 @@ It is read-only by design for the MVP: no order placement, no trade execution, n
 
 ## Architecture
 
-```
-┌─────────────┐        ┌──────────────────────────┐        ┌─────────────┐
-│  Next.js    │  HTTPS │  FastAPI (Python 3.12)   │──SQL──▶│ PostgreSQL  │
-│  dashboard  │───────▶│  /api/v1/*               │        └─────────────┘
-│  (port 3000)│        │  APScheduler in-process  │        ┌─────────────┐
-└─────────────┘        │  Brokers: Saxo, IG       │──▶cache │   Redis     │
-                       └──────────────────────────┘        └─────────────┘
-                              │                 │
-                              ▼                 ▼
-                      Saxo OpenAPI       IG REST (/session,
-                      (OAuth, SIM/LIVE)   /positions, ...)
-```
+See [`docs/architecture.md`](./docs/architecture.md) for the Mermaid component diagram, sync flow, and currency model. High-level shape:
 
 - **Brokers** are implemented behind a `BaseBrokerClient` abstraction with separate `auth.py`, `client.py`, and `mapper.py` modules. Raw payloads are always stored in `raw_payload_json` for audit.
 - **FX** is a pluggable `FXRateProvider`. The bundled `DBFxProvider` reads `fx_rates` with direct-pair → inverse → EUR-pivot resolution.
@@ -75,6 +64,7 @@ See [`.env.example`](.env.example) — short list:
 | `DATABASE_URL` / `REDIS_URL`         | Service URLs                               |
 | `SAXO_CLIENT_ID` / `SAXO_CLIENT_SECRET` / `SAXO_REDIRECT_URI` | Saxo OAuth; leave empty for mock |
 | `IG_API_KEY` / `IG_IDENTIFIER` / `IG_PASSWORD` / `IG_ACCOUNT_ID` | IG creds; leave empty for mock |
+| `IBKR_GATEWAY_URL` / `IBKR_ACCOUNT_ID`                          | IBKR Client Portal Gateway URL; leave empty for mock |
 
 ## Running without Docker
 
@@ -95,8 +85,8 @@ npm run dev
 
 ## Mock mode
 
-- Triggered when `SAXO_CLIENT_ID` **or** `IG_API_KEY` are empty
-- A "Demo data" badge is shown in the top bar
+- Triggered per-broker when its credentials/gateway URL are empty (Saxo client id, IG api key, IBKR gateway url)
+- A "Demo data" badge is shown in the top bar whenever any broker is mocked
 - Mock payloads mirror real broker shapes so the same mappers run in both modes
 
 ## Display currency model
@@ -128,6 +118,24 @@ Covers: Saxo mapper, IG mapper, instrument_key generation, FX conversion (direct
 1. Create an IG API key in the IG web console.
 2. Set `IG_API_KEY`, `IG_IDENTIFIER`, `IG_PASSWORD`, `IG_ACCOUNT_ID`, `IG_ENV=DEMO` or `LIVE`, and `IG_BASE_URL` accordingly.
 3. Restart the backend. Open **Connections → IG → Connect**.
+
+## Adding real Interactive Brokers access
+
+IBKR uses their **Client Portal Web API**. Auth happens against a small Java gateway you run on your own machine — Portfolio Hub never sees your password.
+
+1. Download IBKR's Client Portal Gateway and start it on the host:
+   ```bash
+   ./bin/run.sh root/conf.yaml
+   ```
+   By default it listens on `https://localhost:5000`.
+2. Open `https://localhost:5000` in your browser, accept the self-signed cert, sign in with your IBKR credentials. The gateway now has an authenticated session for ~24 hours.
+3. Set `IBKR_GATEWAY_URL` in `.env`:
+   - Running the backend natively: `IBKR_GATEWAY_URL=https://localhost:5000/v1/api`
+   - Running via Docker Compose: `IBKR_GATEWAY_URL=https://host.docker.internal:5000/v1/api`
+4. Optional: pin one account with `IBKR_ACCOUNT_ID=Uxxxxxxx`. Otherwise the connector pulls every account the gateway exposes.
+5. Restart the backend. Open **Connections → Interactive Brokers → Connect** — the dashboard probes the gateway and reports back. If you see a "session not authenticated" error, just sign in again at `https://localhost:5000`.
+
+The 24-hour re-auth is an IBKR policy. If you find yourself doing it daily and want to automate the browser step, [IBeam](https://github.com/Voyz/ibeam) wraps the gateway with Selenium auto-login + 2FA push — drop it in by pointing `IBKR_GATEWAY_URL` at the IBeam container instead. No code change required.
 
 ## Known limitations
 
